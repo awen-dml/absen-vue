@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Absensi Karyawan | Backstrap Style | FULL CRUD</title>
+    <!-- Bootstrap 5 + Icons + Font -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.js"></script>
+    <style>
+        body {
+            background: #f4f6f9;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        }
+        .navbar-backstrap {
+            background: linear-gradient(135deg, #1e2a3a 0%, #0f172a 100%);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .card-backstrap {
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.02);
+        }
+        .btn-backstrap {
+            border-radius: 40px;
+            padding: 8px 20px;
+            font-weight: 500;
+        }
+        .table thead th {
+            background: #f8fafc;
+            border-bottom: 2px solid #e2e8f0;
+            color: #1e293b;
+            font-weight: 600;
+        }
+        .badge-status {
+            background: #eef2ff;
+            color: #1e40af;
+            border-radius: 40px;
+            padding: 5px 12px;
+            font-size: 0.75rem;
+        }
+        .pagination .page-item.active .page-link {
+            background-color: #0f172a;
+            border-color: #0f172a;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #334155;
+        }
+        @media (max-width: 768px) {
+            .card-backstrap {
+                border-radius: 16px;
+            }
+            .btn-backstrap {
+                padding: 6px 14px;
+                font-size: 0.85rem;
+            }
+        }
+        .toast-notif {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+            background: #0f172a;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- Navbar -->
+    <nav class="navbar navbar-backstrap px-3 px-md-5 py-3">
+        <div class="container-fluid">
+            <span class="navbar-brand text-white fw-bold fs-4"><i class="bi bi-person-badge me-2"></i>Admin Absensi Karyawan</span>
+            <div class="text-white-50 small">
+                <i class="bi bi-calendar-check"></i> Backstrap · CRUD (Update/Delete✅) + Sort + Pagination
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-4 my-md-5">
+        <!-- Tombol Tambah -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+            <h3 class="m-0 fw-semibold"><i class="bi bi-people-fill me-2 text-primary"></i> Daftar Absensi Karyawan</h3>
+            <button class="btn btn-dark btn-backstrap shadow-sm" @click="openAddModal">
+                <i class="bi bi-plus-circle me-1"></i> Tambah Absensi
+            </button>
+        </div>
+
+        <!-- Card List -->
+        <div class="card card-backstrap">
+            <div class="card-body p-3 p-md-4">
+                <!-- Sort & Search -->
+                <div class="row g-3 mb-4 align-items-end">
+                    <div class="col-md-4 col-sm-6">
+                        <label class="form-label small fw-semibold"><i class="bi bi-sort-down"></i> Urutkan berdasarkan</label>
+                        <select class="form-select form-select-sm rounded-pill" v-model="sortBy">
+                            <option value="nama">Nama (A-Z)</option>
+                            <option value="tanggal_absen">Tanggal Absen (terbaru)</option>
+                            <option value="jam_masuk">Jam Masuk (tercepat)</option>
+                            <option value="jenis_kelamin">Jenis Kelamin</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 col-sm-6">
+                        <label class="form-label small fw-semibold"><i class="bi bi-search"></i> Cari Nama</label>
+                        <input type="text" class="form-control form-control-sm rounded-pill" placeholder="ketik nama..." v-model="searchKeyword">
+                    </div>
+                    <div class="col-md-4 d-flex justify-content-md-end">
+                        <span class="badge bg-light text-dark p-2 rounded-pill"><i class="bi bi-database"></i> Total data: {{ filteredSortedData.length }}</span>
+                    </div>
+                </div>
+
+                <!-- Tabel -->
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>#</th><th>Nama</th><th>Alamat</th><th>JK</th><th>Tanggal Absen</th><th>Jam Masuk</th><th>Jam Keluar</th><th style="width: 110px">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(item, idx) in paginatedData" :key="item.id">
+                                <td>{{ (currentPage-1)*pageSize + idx+1 }}</td>
+                                <td class="fw-semibold">{{ item.nama }}</td>
+                                <td>{{ item.alamat ? (item.alamat.length > 25 ? item.alamat.substring(0,25)+'...' : item.alamat) : '-' }}</td>
+                                <td><span class="badge-status">{{ item.jenis_kelamin }}</span></td>
+                                <td>{{ formatTanggalIndo(item.tanggal_absen) }}</td>
+                                <td><i class="bi bi-clock-history"></i> {{ item.jam_masuk }}</td>
+                                <td><i class="bi bi-clock"></i> {{ item.jam_keluar }}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary rounded-pill me-1" @click="openEditModal(item)" title="Edit">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger rounded-pill" @click="confirmDelete(item)" title="Hapus">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="paginatedData.length === 0">
+                                <td colspan="8" class="text-center text-muted py-4">Belum ada data absensi. Klik "Tambah Absensi"</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+                    <div class="small text-secondary">
+                        Menampilkan {{ (currentPage-1)*pageSize+1 }} - {{ Math.min(currentPage*pageSize, filteredSortedData.length) }} dari {{ filteredSortedData.length }}
+                    </div>
+                    <nav>
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item" :class="{disabled: currentPage===1}">
+                                <a class="page-link" href="#" @click.prevent="changePage(currentPage-1)">« Prev</a>
+                            </li>
+                            <li class="page-item" v-for="page in totalPages" :key="page" :class="{active: currentPage===page}">
+                                <a class="page-link" href="#" @click.prevent="changePage(page)">{{ page }}</a>
+                            </li>
+                            <li class="page-item" :class="{disabled: currentPage===totalPages || totalPages===0}">
+                                <a class="page-link" href="#" @click.prevent="changePage(currentPage+1)">Next »</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FORM ADD / EDIT -->
+    <div class="modal fade" id="absensiModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-journal-check me-2"></i>{{ modalTitle }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form @submit.prevent="saveData">
+                        <div class="mb-3">
+                            <label class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3" v-model="formData.nama" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Alamat</label>
+                            <textarea class="form-control rounded-3" rows="2" v-model="formData.alamat"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Jenis Kelamin</label>
+                            <select class="form-select rounded-3" v-model="formData.jenis_kelamin">
+                                <option>Laki-laki</option>
+                                <option>Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Tanggal Absen</label>
+                                <input type="date" class="form-control rounded-3" v-model="formData.tanggal_absen" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">Jam Masuk</label>
+                                <input type="time" class="form-control rounded-3" v-model="formData.jam_masuk" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">Jam Keluar</label>
+                                <input type="time" class="form-control rounded-3" v-model="formData.jam_keluar" required>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-dark rounded-pill px-4">{{ isEditMode ? 'Update Data' : 'Simpan' }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notifikasi -->
+    <div v-if="toastMessage" class="toast-notif">
+        <i class="bi bi-check-circle me-2"></i> {{ toastMessage }}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Data awal
+    const sampleData = [
+        { id: 1, nama: "Budi Santoso", alamat: "Jl. Merdeka No 10, Jakarta", jenis_kelamin: "Laki-laki", tanggal_absen: "2026-06-01", jam_masuk: "08:00", jam_keluar: "17:00" },
+        { id: 2, nama: "Siti Aminah", alamat: "Jl. Sudirman No 5, Bandung", jenis_kelamin: "Perempuan", tanggal_absen: "2026-06-02", jam_masuk: "07:45", jam_keluar: "16:30" },
+        { id: 3, nama: "Rizki Pratama", alamat: "Perumahan Griya Asri Blok B3", jenis_kelamin: "Laki-laki", tanggal_absen: "2026-06-03", jam_masuk: "08:15", jam_keluar: "17:15" },
+        { id: 4, nama: "Dewi Lestari", alamat: "Jl. Pahlawan No 22, Surabaya", jenis_kelamin: "Perempuan", tanggal_absen: "2026-06-04", jam_masuk: "07:55", jam_keluar: "16:45" }
+    ];
+
+    new Vue({
+        el: '#app',
+        data: {
+            employees: [],
+            sortBy: 'nama',
+            searchKeyword: '',
+            currentPage: 1,
+            pageSize: 5,
+            isEditMode: false,
+            editId: null,
+            formData: {
+                nama: '', alamat: '', jenis_kelamin: 'Laki-laki', tanggal_absen: '', jam_masuk: '', jam_keluar: ''
+            },
+            modalInstance: null,
+            toastMessage: ''
+        },
+        computed: {
+            filteredSortedData() {
+                let filtered = this.employees.filter(emp => 
+                    emp.nama.toLowerCase().includes(this.searchKeyword.toLowerCase())
+                );
+                
+                if(this.sortBy === 'nama') {
+                    filtered.sort((a,b) => a.nama.localeCompare(b.nama));
+                } else if(this.sortBy === 'tanggal_absen') {
+                    filtered.sort((a,b) => new Date(b.tanggal_absen) - new Date(a.tanggal_absen));
+                } else if(this.sortBy === 'jam_masuk') {
+                    filtered.sort((a,b) => a.jam_masuk.localeCompare(b.jam_masuk));
+                } else if(this.sortBy === 'jenis_kelamin') {
+                    filtered.sort((a,b) => a.jenis_kelamin.localeCompare(b.jenis_kelamin));
+                }
+                return filtered;
+            },
+            totalPages() {
+                return Math.ceil(this.filteredSortedData.length / this.pageSize) || 1;
+            },
+            paginatedData() {
+                const start = (this.currentPage-1) * this.pageSize;
+                const end = start + this.pageSize;
+                return this.filteredSortedData.slice(start, end);
+            },
+            modalTitle() {
+                return this.isEditMode ? 'Edit Data Absensi' : 'Tambah Absensi Karyawan';
+            }
+        },
+        watch: {
+            searchKeyword() { this.currentPage = 1; },
+            sortBy() { this.currentPage = 1; }
+        },
+        mounted() {
+            this.loadLocalData();
+            this.modalInstance = new bootstrap.Modal(document.getElementById('absensiModal'), {});
+        },
+        methods: {
+            showToast(msg) {
+                this.toastMessage = msg;
+                setTimeout(() => { this.toastMessage = ''; }, 2000);
+            },
+            loadLocalData() {
+                const stored = localStorage.getItem('absensi_karyawan_backstrap');
+                if(stored && JSON.parse(stored).length > 0) {
+                    this.employees = JSON.parse(stored);
+                } else {
+                    this.employees = [...sampleData];
+                    this.saveToLocal();
+                }
+            },
+            saveToLocal() {
+                localStorage.setItem('absensi_karyawan_backstrap', JSON.stringify(this.employees));
+            },
+            openAddModal() {
+                this.isEditMode = false;
+                this.editId = null;
+                this.formData = {
+                    nama: '',
+                    alamat: '',
+                    jenis_kelamin: 'Laki-laki',
+                    tanggal_absen: new Date().toISOString().slice(0,10),
+                    jam_masuk: '08:00',
+                    jam_keluar: '17:00'
+                };
+                this.modalInstance.show();
+            },
+            openEditModal(item) {
+                this.isEditMode = true;
+                this.editId = item.id;
+                this.formData = {
+                    nama: item.nama,
+                    alamat: item.alamat,
+                    jenis_kelamin: item.jenis_kelamin,
+                    tanggal_absen: item.tanggal_absen,
+                    jam_masuk: item.jam_masuk,
+                    jam_keluar: item.jam_keluar
+                };
+                this.modalInstance.show();
+            },
+            saveData() {
+                if(!this.formData.nama || !this.formData.tanggal_absen || !this.formData.jam_masuk || !this.formData.jam_keluar) {
+                    alert("Lengkapi Nama, Tanggal absen, Jam masuk & Jam keluar");
+                    return;
+                }
+
+                if(this.isEditMode && this.editId) {
+                    // UPDATE: cari index lalu replace
+                    const index = this.employees.findIndex(emp => emp.id === this.editId);
+                    if(index !== -1) {
+                        this.employees[index] = {
+                            id: this.editId,
+                            nama: this.formData.nama,
+                            alamat: this.formData.alamat,
+                            jenis_kelamin: this.formData.jenis_kelamin,
+                            tanggal_absen: this.formData.tanggal_absen,
+                            jam_masuk: this.formData.jam_masuk,
+                            jam_keluar: this.formData.jam_keluar
+                        };
+                        this.saveToLocal();
+                        this.showToast('✅ Data berhasil diupdate!');
+                    }
+                } else {
+                    // CREATE: generate id baru
+                    const newId = this.employees.length > 0 ? Math.max(...this.employees.map(e => e.id)) + 1 : 1;
+                    const newData = {
+                        id: newId,
+                        nama: this.formData.nama,
+                        alamat: this.formData.alamat,
+                        jenis_kelamin: this.formData.jenis_kelamin,
+                        tanggal_absen: this.formData.tanggal_absen,
+                        jam_masuk: this.formData.jam_masuk,
+                        jam_keluar: this.formData.jam_keluar
+                    };
+                    this.employees.push(newData);
+                    this.saveToLocal();
+                    this.showToast('✅ Data berhasil ditambahkan!');
+                }
+                this.modalInstance.hide();
+                this.currentPage = 1; // reset ke halaman pertama
+            },
+            confirmDelete(item) {
+                if(confirm(`Yakin hapus absensi atas nama "${item.nama}"?`)) {
+                    const index = this.employees.findIndex(emp => emp.id === item.id);
+                    if(index !== -1) {
+                        this.employees.splice(index, 1);
+                        this.saveToLocal();
+                        this.showToast('🗑️ Data berhasil dihapus!');
+                        // adjust page jika data kosong di halaman terakhir
+                        if(this.paginatedData.length === 0 && this.currentPage > 1) {
+                            this.currentPage--;
+                        }
+                    }
+                }
+            },
+            changePage(page) {
+                if(page >= 1 && page <= this.totalPages) {
+                    this.currentPage = page;
+                }
+            },
+            formatTanggalIndo(dateStr) {
+                if(!dateStr) return '-';
+                const parts = dateStr.split('-');
+                if(parts.length !== 3) return dateStr;
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+        }
+    });
+</script>
+</body>
+</html>
